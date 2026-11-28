@@ -89,6 +89,8 @@ def main():
     if not Path(args.glove).is_file():
         raise SystemExit(f"GloVe file not found: {args.glove} (frozen random embeddings would be invalid)")
     glove = build_glove_matrix(maps.vocab_id_dict, args.glove, embed_dim=50)
+    if (glove[1:] == 0).all() or Path(args.glove).stat().st_size < 100_000_000:
+        raise SystemExit(f"GloVe file looks empty/truncated: {args.glove}")
     x_size = 103 if args.price_encoder == "raw" else 150
     model = StockNet(vmd_module=VMD(x_size=x_size, dropout=cfg["dropout_vmd_in"]),
                      vocab_size=len(maps.vocab_id_dict), pretrained_embeddings=glove,

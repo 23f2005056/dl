@@ -68,5 +68,13 @@
       "fall (0)",
       "rise (1)"
     ]
+  },
+  "glove": {
+    "glove_path": "/scratch/vishrut.pg26/glove/glove.twitter.27B.50d.txt",
+    "glove_bytes": 510889212,
+    "glove_sha256": "2c57d2f550c0a44e85a53c2a307b986bb60835c82ea458192d7effe390ca5e54",
+    "glove_tokens_loaded": 19481,
+    "vocab_size": 29867,
+    "source": "backfilled from e2-42-18203.out; GloVe file unchanged since run"
   }
 }

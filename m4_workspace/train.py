@@ -1,5 +1,5 @@
 """M4 trainer (E0/E1): M2 batches -> M1 StockNet(MIE, [M2 E1 price GRU], M4 VMD, ATA) -> dev-selected checkpoint -> M3 CSVs."""
-import argparse, json, subprocess, sys, time
+import argparse, json, subprocess, sys, time, hashlib
 from pathlib import Path
 import torch, yaml
 from torch.utils.tensorboard import SummaryWriter
@@ -25,6 +25,17 @@ from mie import build_glove_matrix
 
 CODE, DATA = ROOT / "stocknet-code", ROOT / "stocknet-dataset"
 
+def glove_info(path, vocab, dim=50):
+    """sha256 + tokens-loaded count of the GloVe file, counted as mie.build_glove_matrix does."""
+    h, found = hashlib.sha256(), 0
+    with open(path, "rb") as f:
+        for raw in f:
+            h.update(raw)
+            parts = raw.decode("utf-8").strip().split(" ")
+            if parts[0] in vocab and len(parts) - 1 == dim:
+                found += 1
+    return {"glove_path": str(Path(path).resolve()), "glove_bytes": Path(path).stat().st_size,
+            "glove_sha256": h.hexdigest(), "glove_tokens_loaded": found, "vocab_size": len(vocab)}
 
 def make_builder(stocks, batch_size):
     m = StockNetMappings(CODE / "src/config.yml", CODE / "res/vocab.txt")
@@ -89,6 +100,8 @@ def main():
     if not Path(args.glove).is_file():
         raise SystemExit(f"GloVe file not found: {args.glove} (frozen random embeddings would be invalid)")
     glove = build_glove_matrix(maps.vocab_id_dict, args.glove, embed_dim=50)
+    gi = glove_info(args.glove, maps.vocab_id_dict)
+    print(f"[GloVe] sha256 {gi['glove_sha256']} tokens_loaded {gi['glove_tokens_loaded']}/{gi['vocab_size']}")
     if (glove[1:] == 0).all() or Path(args.glove).stat().st_size < 100_000_000:
         raise SystemExit(f"GloVe file looks empty/truncated: {args.glove}")
     x_size = 103 if args.price_encoder == "raw" else 150
@@ -139,7 +152,7 @@ def main():
         write_csv(run / f"{split}.csv", split, predict(model, builder, split, device), ckpt)
     git = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     (run / "summary.json").write_text(json.dumps(
-        {"seed": args.seed, "price_encoder": args.price_encoder,"git": git, "config": cfg, "best_epoch": best["epoch"],
+        {"seed": args.seed, "price_encoder": args.price_encoder,"git": git, 'glove': gi, "config": cfg, "best_epoch": best["epoch"],
          "best_dev": best["dev"]}, indent=2))
     print(f"best epoch {best['epoch']}; CSVs in {run}")
 

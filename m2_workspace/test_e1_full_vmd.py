@@ -114,13 +114,28 @@ for name, parameter in model.vmd.named_parameters():
     assert torch.isfinite(parameter.grad).all(), name
 
 # Check MIE and ATA gradients
+# Check MIE and ATA trainable parameter gradients
 for module_name, module in [
     ("MIE", model.mie),
     ("ATA", model.ata)
 ]:
     for name, parameter in module.named_parameters():
-        assert parameter.grad is not None, f"{module_name}.{name}"
-        assert torch.isfinite(parameter.grad).all(), f"{module_name}.{name}"
+
+        # Frozen parameters are intentionally excluded.
+        if not parameter.requires_grad:
+            assert parameter.grad is None, (
+                f"{module_name}.{name}: "
+                "Frozen parameter unexpectedly received a gradient"
+            )
+            continue
+
+        assert parameter.grad is not None, (
+            f"{module_name}.{name}: Missing gradient"
+        )
+
+        assert torch.isfinite(parameter.grad).all(), (
+            f"{module_name}.{name}: Invalid gradient"
+        )
 
 print("Real M2 batch: PASSED")
 print("MIE tweet representation:", tuple(c_t.shape))

@@ -67,7 +67,13 @@ python m3_workspace/evaluate.py experiments/<run>/test.csv --split test
 
 Dev n = 656, test n = 1,008 samples per run. All runs: GloVe sha256
 `2c57d2f550c0a44e85a53c2a307b986bb60835c82ea458192d7effe390ca5e54`, 19,481 / 29,867 tokens.
-Validated by M3 at commit `a6da51c` (sample identities, labels, checkpoint tags).
+Validation evidence is documented in
+[`VALIDATION_REPORT.md`](VALIDATION_REPORT.md). All 18 prediction CSV files passed
+the M3 evaluator. Cross-run sample identities and ground-truth labels match across
+all nine corrected runs. Checkpoint tags and recorded development accuracy/MCC
+were also independently checked. GloVe fingerprints and token counts are consistent
+across all nine summaries; metadata for some runs was backfilled from HPC logs,
+as documented in the validation report.
 
 | Model | Dev acc % | Dev MCC | Test acc % | Test MCC | Runs |
 |---|---|---|---|---|---|

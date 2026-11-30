@@ -32,6 +32,7 @@ class StockNetSampleBuilder:
         max_n_msgs=30,
         max_n_words=40,
         shuffle=True,
+        max_empty_steps=0,
     ):
         self.mappings = mappings
         self.price_reader = price_reader
@@ -41,6 +42,7 @@ class StockNetSampleBuilder:
         self.max_n_msgs = max_n_msgs
         self.max_n_words = max_n_words
         self.shuffle = bool(shuffle)
+        self.max_empty_steps = max_empty_steps
 
     def build(self, stock, target_date, price_records=None):
         """
@@ -76,6 +78,7 @@ class StockNetSampleBuilder:
             max_n_days=self.max_n_days,
             max_n_msgs=self.max_n_msgs,
             max_n_words=self.max_n_words,
+            max_empty_steps=self.max_empty_steps,
         )
 
         # Original DataPipe skips samples with invalid tweet alignment.

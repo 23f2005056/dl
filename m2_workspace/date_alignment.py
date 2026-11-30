@@ -82,6 +82,7 @@ def align_tweets_for_stock(
     max_n_days=5,
     max_n_msgs=30,
     max_n_words=40,
+    max_empty_steps=0,
 ):
     """Align calendar-date tweets to trading-date steps."""
 
@@ -117,9 +118,9 @@ def align_tweets_for_stock(
             aligned_ss[step_index].append(message["ss_index"])
             aligned_n_words[step_index].append(message["n_words"])
 
-    # Original source uses max_threshold = 0.
-    # Every trading step must have at least one message.
-    if any(len(messages) == 0 for messages in aligned_msgs):
+    # Original source: max_threshold = 0 (every step needs a message).
+    # The paper's 26,614-target set keeps all steps (max_empty_steps = T).
+    if sum(len(messages) == 0 for messages in aligned_msgs) > max_empty_steps:
         return None
 
     msgs_tensor = []

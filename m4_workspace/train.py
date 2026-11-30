@@ -37,11 +37,12 @@ def glove_info(path, vocab, dim=50):
     return {"glove_path": str(Path(path).resolve()), "glove_bytes": Path(path).stat().st_size,
             "glove_sha256": h.hexdigest(), "glove_tokens_loaded": found, "vocab_size": len(vocab)}
 
-def make_builder(stocks, batch_size):
+def make_builder(stocks, batch_size, max_empty_steps=0):
     m = StockNetMappings(CODE / "src/config.yml", CODE / "res/vocab.txt")
     sb = StockNetSampleBuilder(m, PriceReader(DATA / "price/preprocessed"),
                                TweetReader(tweet_root=DATA / "tweet/preprocessed",
-                                           vocab_path=CODE / "res/vocab.txt"))
+                                           vocab_path=CODE / "res/vocab.txt"),
+                               max_empty_steps=max_empty_steps)
     return StockNetBatchBuilder(sb, stocks or list(m.stock_id_dict), batch_size=batch_size), m
 
 def forward(model, b):
@@ -90,13 +91,25 @@ def main():
     ap.add_argument("--run-name")
     ap.add_argument("--price-encoder", choices=["raw", "gru", "tcn"], default="raw", help="raw = E0 (3 raw price features), gru = E1 (M2 GRU price encoder), tcn = E2 (M3 causal TCN)")
     ap.add_argument("--glove", default=str(CODE / "res" / "glove.twitter.27B.50d.txt"),help="GloVe Twitter 50d file (frozen embeddings, as in the original)")
+    ap.add_argument("--max-empty-days", type=int, default=0,
+                    help="0 = released code (tweets every day); 5 = paper's 26,614-target set")
+    ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
+                    help="override a config.yml model value, e.g. --set lr=0.0005")
+    ap.add_argument("--select", choices=["best_dev", "last"], default="best_dev",
+                    help="best_dev = our protocol; last = original Executor (final epoch)")
     args = ap.parse_args()
 
     cfg = yaml.safe_load(open(CODE / "src/config.yml", encoding="utf-8"))["model"]
+    for kv in args.set:
+        k, v = kv.split("=", 1)
+        if k not in cfg:
+            raise SystemExit(f"unknown config key: {k}")
+        cfg[k] = yaml.safe_load(v)
+    print("[config]", {k: cfg[k] for k in ("lr", "alpha", "kl_lambda_anneal_rate", "dropout_vmd_in", "n_epochs")})
     seed_everything(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     builder, maps = make_builder(args.stocks.split(",") if args.stocks else None,
-                                 args.overfit or cfg["batch_size"])
+                                 args.overfit or cfg["batch_size"], args.max_empty_days)
     if not Path(args.glove).is_file():
         raise SystemExit(f"GloVe file not found: {args.glove} (frozen random embeddings would be invalid)")
     glove = build_glove_matrix(maps.vocab_id_dict, args.glove, embed_dim=50)
@@ -142,7 +155,7 @@ def main():
         print(f"epoch {epoch} ({time.time() - t0:.0f}s) loss {loss:.4f} "
               f"dev acc {dev['accuracy']:.4f} mcc {dev['mcc']}")
         key = (dev["accuracy"], dev["mcc"] if dev["mcc"] is not None else -1.0)
-        if best is None or key > best["key"]:          # select on dev accuracy, then MCC
+        if best is None or key > best["key"] or args.select == "last":          # select on dev accuracy, then MCC
             best = {"key": key, "epoch": epoch, "dev": dev}
             torch.save(model.state_dict(), run / "best_dev_model.pt")
 
@@ -152,7 +165,10 @@ def main():
         write_csv(run / f"{split}.csv", split, predict(model, builder, split, device), ckpt)
     git = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     (run / "summary.json").write_text(json.dumps(
-        {"seed": args.seed, "price_encoder": args.price_encoder,"git": git, 'glove': gi, "config": cfg, "best_epoch": best["epoch"],
+        {"seed": args.seed, "price_encoder": args.price_encoder,
+         "git": git, 'glove': gi, 
+         "config": cfg, "best_epoch": best["epoch"],
+         "max_empty_days": args.max_empty_days, "select": args.select,
          "best_dev": best["dev"]}, indent=2))
     print(f"best epoch {best['epoch']}; CSVs in {run}")
 

@@ -1,0 +1,61 @@
+{
+  "experiment": "E0-GRU-TCN cross-model ensemble",
+  "seed_runs": {
+    "E0": [
+      "e0p_gpu_seed42",
+      "e0p_gpu_seed43",
+      "e0p_gpu_seed44"
+    ],
+    "GRU": [
+      "tune/p5_gru_lr0.0005_a0.5_seed42",
+      "tune/p5_gru_lr0.0005_a0.5_seed43",
+      "tune/p5_gru_lr0.0005_a0.5_seed44"
+    ],
+    "TCN": [
+      "tune/p5_tcn_lr0.001_a0.1_seed42",
+      "tune/p5_tcn_lr0.001_a0.1_seed43",
+      "tune/p5_tcn_lr0.001_a0.1_seed44"
+    ]
+  },
+  "weights": {
+    "E0": 0.4,
+    "GRU": 0.5,
+    "TCN": 0.1
+  },
+  "threshold_selected_on_dev": 0.475,
+  "test_rows": 3720,
+  "always_rise_test_accuracy": 0.5129032258064516,
+  "per_seed_results": [
+    {
+      "accuracy": 0.5244623655913978,
+      "mcc": 0.05455986947217177,
+      "predicted_rise_rate": 0.4088709677419355,
+      "seed": 42
+    },
+    {
+      "accuracy": 0.5037634408602151,
+      "mcc": 0.05358401843414651,
+      "predicted_rise_rate": 0.08064516129032258,
+      "seed": 43
+    },
+    {
+      "accuracy": 0.49435483870967745,
+      "mcc": 0.012391224880899429,
+      "predicted_rise_rate": 0.12338709677419354,
+      "seed": 44
+    }
+  ],
+  "three_seed_ensemble": {
+    "accuracy": 0.5077956989247312,
+    "mcc": 0.044538152707146096,
+    "predicted_rise_rate": 0.16370967741935483
+  },
+  "bootstrap_vs_always_rise": {
+    "bootstrap_repetitions": 5000,
+    "accuracy_difference_vs_baseline": -0.00510752688172043,
+    "ci_95_lower": -0.03494623655913978,
+    "ci_95_upper": 0.025,
+    "fraction_bootstraps_above_zero": 0.3636
+  },
+  "bootstrap_caveat": "Paired row bootstrap; observations may be dependent across stocks and dates."
+}

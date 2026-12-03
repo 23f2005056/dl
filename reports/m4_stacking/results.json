@@ -1,0 +1,64 @@
+{
+  "experiment": "regularised logistic-regression stacking",
+  "base_models": [
+    "E0",
+    "GRU",
+    "TCN"
+  ],
+  "base_model_seeds": [
+    42,
+    43,
+    44
+  ],
+  "development_rows": 2555,
+  "test_rows": 3720,
+  "selection_method": "5-fold stratified out-of-fold development predictions; accuracy primary, MCC tie-break",
+  "selected_C": 0.01,
+  "selected_threshold": 0.5050000000000001,
+  "oof_development_accuracy": 0.5604696673189824,
+  "oof_development_mcc": 0.05480483626401868,
+  "stacking_test_accuracy": 0.4946236559139785,
+  "stacking_test_mcc": 0.030644403474696633,
+  "always_rise_test_accuracy": 0.5129032258064516,
+  "simple_average_test_accuracy": 0.4876344086021505,
+  "simple_average_test_mcc": 0.0025231921117213753,
+  "all_C_candidates": [
+    {
+      "threshold": 0.4850000000000001,
+      "accuracy": 0.5596868884540117,
+      "mcc": 0.05129667537552928,
+      "C": 0.001
+    },
+    {
+      "threshold": 0.5050000000000001,
+      "accuracy": 0.5604696673189824,
+      "mcc": 0.05480483626401868,
+      "C": 0.01
+    },
+    {
+      "threshold": 0.5100000000000001,
+      "accuracy": 0.5604696673189824,
+      "mcc": 0.05453634744453994,
+      "C": 0.1
+    },
+    {
+      "threshold": 0.5100000000000001,
+      "accuracy": 0.5600782778864971,
+      "mcc": 0.05307074466310785,
+      "C": 1.0
+    },
+    {
+      "threshold": 0.5100000000000001,
+      "accuracy": 0.5600782778864971,
+      "mcc": 0.05307074466310785,
+      "C": 10.0
+    }
+  ],
+  "stacking_coefficients": [
+    0.050324552738639165,
+    0.050324552738639165,
+    0.050324552738639165
+  ],
+  "stacking_intercept": -0.21877093134640482,
+  "caveat": "Base-model checkpoints were selected using development data. Stacking results are exploratory; development OOF predictions do not remove that earlier model-selection dependence."
+}

@@ -186,7 +186,7 @@ empty file and records the file's sha256 in every `summary.json`.
 ```bash
 module load python
 source /scratch/$USER/envs/stocknet/bin/activate
-cd ~/project/dl && git pull origin M4
+cd ~/project/dl && git pull origin main
 # GloVe is not in git and the cluster has no internet: download glove.twitter.27B.zip on a laptop,
 # extract the 50d file, scp it to /scratch/$USER/glove/, symlink it into stocknet-code/res/.
 wc -l stocknet-code/res/glove.twitter.27B.50d.txt    # 1193517

@@ -5,16 +5,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 EXP = ROOT / "experiments"
 
-GROUPS = {
-    "E0": [f"e0p_gpu_seed{s}" for s in (42, 43, 44)],
-    "GRU": [
-        f"tune/p5_gru_lr0.0005_a0.5_seed{s}"
-        for s in (42, 43, 44)
-    ],
-    "TCN": [
-        f"tune/p5_tcn_lr0.001_a0.1_seed{s}"
-        for s in (42, 43, 44)
-    ],
+GROUPS = {   # best seed per model by dev MCC (chosen without test)
+    "E0": ["e0p_gpu_seed43"],
+    "GRU": ["tune/p5_gru_lr0.0005_a0.5_seed42"],
+    "TCN": ["tune/p5_tcn_lr0.001_a0.1_seed42"],
 }
 
 KEYS = ["stock", "target_date"]
@@ -87,7 +81,7 @@ def evaluate(y, p, threshold):
 
 
 def main():
-    print("Loading three-seed model ensembles...")
+    print("Loading best-seed (dev MCC) model predictions...")
 
     dev_models = {
         name: make_model_ensemble(runs, "dev")
@@ -145,7 +139,7 @@ def main():
     y_test = test_reference["y_true"].to_numpy(dtype=int)
 
     # Search coarse weight combinations and thresholds using DEV only.
-    thresholds = np.arange(0.40, 0.601, 0.005)
+    thresholds = np.arange(0.30, 0.701, 0.005)
 
     best_overall = None
     best_cross = None
@@ -174,7 +168,7 @@ def main():
                     "dev_mcc": score,
                 }
 
-                key = (acc, score)
+                key = (score, acc)   # dev MCC first: dev accuracy rewards always-"fall" (dev is 55% falls)
 
                 if best_overall is None or key > best_overall["key"]:
                     best_overall = {**result, "key": key}

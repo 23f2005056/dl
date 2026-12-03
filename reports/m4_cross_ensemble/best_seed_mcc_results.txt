@@ -1,0 +1,32 @@
+Loading best-seed (dev MCC) model predictions...
+
+DEV-SELECTED CONFIGURATIONS
+========================================================================
+
+Best overall
+  E0 weight:       0.30
+  GRU weight:      0.40
+  TCN weight:      0.30
+  Dev threshold:   0.505
+  Dev accuracy:    56.44%
+  Dev MCC:         0.0973
+  Test accuracy:   51.75%
+  Test MCC:        0.0656
+
+Best genuine cross-model
+  E0 weight:       0.30
+  GRU weight:      0.40
+  TCN weight:      0.30
+  Dev threshold:   0.505
+  Dev accuracy:    56.44%
+  Dev MCC:         0.0973
+  Test accuracy:   51.75%
+  Test MCC:        0.0656
+
+BASELINE
+========================================================================
+Always-rise test accuracy: 51.29%
+Always-rise test MCC:     0.0000
+
+All weights and thresholds were selected using DEV predictions.
+TEST predictions were evaluated only after selection.

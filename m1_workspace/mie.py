@@ -185,6 +185,9 @@ class MarketInformationEncoder(nn.Module):
         attn_weights = torch.softmax(u_score, dim=-1) # [B, 5, 30]
         attn_weights = torch.nan_to_num(attn_weights, nan=0.0)
 
+        if n_msgs is not None:
+            attn_weights = attn_weights * msg_mask   # day with no tweets -> zero tweet vector
+
         # Daily corpus tweet representation: c_t = sum(attn * msg) -> [B, 5, 100]
         c_t = torch.matmul(attn_weights.unsqueeze(-2), msg_embed).squeeze(-2)
         c_t = self.dropout_ce(c_t)

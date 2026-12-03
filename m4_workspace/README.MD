@@ -13,6 +13,8 @@ per-split prediction CSVs for M3's evaluator (`m3_workspace/evaluate.py`).
 | `predict.py` | `write_csv`: `split,stock,target_date,y_true,y_pred,p_rise,checkpoint`. |
 | `e2_integration.py` | E2: MIE tweet vector `[B,5,100]` + M3 `PriceTCN` `[B,5,50]` → VMD input `[B,5,150]`. |
 | `e0_seeds.sh`, `e0fix_seeds.sh`, `e1_seeds.sh`, `e2_seeds.sh` | Slurm array jobs, seeds 42/43/44, one GPU each. |
+| `tune_grid.txt`, `tune_seeds.sh` | Tuning grid (lr × alpha, one `--set ...` line per config) and a Slurm array that runs one line per task. |
+| `summarize_runs.py` | Groups run folders by config, mean ± std over seeds, ranked by dev MCC (`--show-test` only for final runs). |
 
 ## Experiments
 
@@ -39,7 +41,16 @@ python train.py --price-encoder raw|gru|tcn --seed 42 --run-name e2_gpu_seed42
 ```
 
 Options: `--seed`, `--epochs` (default from config), `--stocks` (comma-separated subset),
-`--run-name` (folder under `experiments/`, must not already exist), `--glove` (path to GloVe 50d file).
+`--run-name` (folder under `experiments/`, must not already exist), `--glove` (path to GloVe 50d file),
+`--max-empty-days N` (0 = released code, tweets on every day; 5 = paper's 26,614-target set),
+`--set KEY=VALUE` (override a `config.yml` model value, repeatable, e.g. `--set lr=0.0005 --set alpha=0.1`),
+`--select best_dev|last` (`last` = original Executor behaviour, final epoch).
+
+```bash
+# paper set, tuned config, then rank configs on dev
+python train.py --max-empty-days 5 --price-encoder gru --set lr=0.0005 --set alpha=0.5 --seed 42 --run-name tune/p5_gru_lr0.0005_a0.5_seed42
+python summarize_runs.py '../experiments/tune/p5_*' '../experiments/e0p_gpu_seed*'
+```
 
 Outputs in `experiments/<run-name>/`: `dev.csv`, `test.csv`, `summary.json` (seed, encoder, git hash,
 GloVe sha256/size/tokens loaded, config, best epoch, best dev metrics), plus `best_dev_model.pt` and
@@ -63,7 +74,7 @@ python m3_workspace/evaluate.py experiments/<run>/test.csv --split test
 - `train.py` refuses to run if the GloVe file is missing or looks empty/truncated, and logs
   `[GloVe] sha256 ... tokens_loaded N/29867`.
 
-## Results (seeds 42/43/44, mean ± std)
+## Results on the released-code set (656 dev / 1,008 test; seeds 42/43/44, mean ± std)
 
 Dev n = 656, test n = 1,008 samples per run. All runs: GloVe sha256
 `2c57d2f550c0a44e85a53c2a307b986bb60835c82ea458192d7effe390ca5e54`, 19,481 / 29,867 tokens.
@@ -87,6 +98,75 @@ Validated by M3 at commit `a6da51c` (sample identities, labels, checkpoint tags)
 - Runs are deterministic per seed: rerunning E0 seed 42 reproduced identical predictions.
 - The paper reports 58.23% test accuracy; the gap remains and is documented (agreed at G4).
 
+## Paper evaluation set (26,614 targets)
+
+The released `DataPipe.py` uses `max_threshold = 0`, so it drops every sample with a trading day that has
+no tweets. That leaves only 4,987 / 656 / 1,008 train/dev/test samples. Allowing up to 5 empty days
+(`--max-empty-days 5`) gives **exactly the paper's 20,339 / 2,555 / 3,720 = 26,614** samples.
+
+| Split | 0 empty days | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| train | 4,987 | 3,772 | 3,963 | 4,679 | 1,904 | 1,034 |
+| dev | 656 | 509 | 504 | 593 | 199 | 94 |
+| test | 1,008 | 628 | 686 | 856 | 358 | 184 |
+
+Code changes (defaults unchanged, so the earlier results reproduce exactly):
+
+- `m2_workspace/date_alignment.py`, `sample_builder.py`: new `max_empty_steps` (default 0).
+- `m1_workspace/mie.py`: attention weights masked by `msg_mask`, so a day with no tweets gives a zero
+  tweet vector (no effect on days that have tweets).
+- `train.py`: `--max-empty-days`, `--set`, `--select`. `summary.json` records `max_empty_days` and `select`.
+
+## Hyperparameter tuning
+
+The paper tuned on the dev set. We did the same, and **never used test for selection**.
+
+- **Stage 1** (seed 42, paper set): lr ∈ {0.001, 0.0005, 0.0001} × alpha ∈ {0.1, 0.5, 0.9}, for E1 (GRU)
+  and E2 (TCN). Configs are ranked by dev MCC (`summarize_runs.py`). Within a run, the checkpoint is
+  still chosen by dev accuracy, then dev MCC.
+- **Stage 2:** the best config per encoder was rerun on seeds 43 and 44.
+- E0 was kept at the paper's own (already tuned) settings: lr 0.001, alpha 0.5.
+
+Stage 1, dev MCC (seed 42):
+
+| lr \ alpha | GRU 0.1 | GRU 0.5 | GRU 0.9 | TCN 0.1 | TCN 0.5 | TCN 0.9 |
+|---|---|---|---|---|---|---|
+| 0.001 | 0.007 | 0.020\* | 0.071 | **0.034** | 0.011\* | 0.003 |
+| 0.0005 | 0.032 | **0.077** | 0.072 | 0.013 | 0.013 | 0.011 |
+| 0.0001 | −0.003 | 0.015 | 0.006 | −0.013 | −0.021 | 0.003 |
+
+\* mean over seeds 42/43/44 (default config).
+
+## Final results on the paper set (seeds 42/43/44, mean ± std)
+
+Dev n = 2,555, test n = 3,720. Test was looked at only for these final runs.
+
+| Model | lr, alpha | Dev acc % | Dev MCC | Test acc % | Test MCC |
+|---|---|---|---|---|---|
+| Paper (StockNet HedgeFundAnalyst) | 0.001, tuned | — | — | 58.23 | 0.0808 |
+| Always-rise baseline | — | — | — | 51.29 | 0 |
+| E0 raw prices | 0.001, 0.5 | 55.56 ± 0.18 | 0.033 ± 0.017 | 49.35 ± 0.98 | 0.021 ± 0.032 |
+| E1 GRU, default | 0.001, 0.5 | 54.18 ± 1.36 | 0.020 ± 0.017 | 50.65 ± 1.71 | 0.045 ± 0.044 |
+| E1 GRU, tuned | 0.0005, 0.5 | 54.83 ± 0.62 | 0.024 ± 0.048 | 49.90 ± 1.99 | 0.019 ± 0.032 |
+| E2 TCN, default | 0.001, 0.5 | 55.45 ± 0.05 | 0.011 ± 0.010 | 48.74 ± 0.07 | −0.000 ± 0.005 |
+| E2 TCN, tuned | 0.001, 0.1 | 55.07 ± 0.55 | 0.016 ± 0.018 | 49.36 ± 1.09 | 0.008 ± 0.028 |
+
+Runs: `e0p_gpu_seed42–44` and `tune/p5_<enc>_lr<lr>_a<alpha>_seed<seed>`.
+
+**Findings**
+
+- **The tuning gains were seed noise.** The best single-seed configs (GRU 0.077, TCN 0.034 dev MCC) fell
+  to 0.024 and 0.016 when averaged over 3 seeds. No configuration beats E0 on dev by more than one std.
+- lr 0.0001 is too slow for 15 epochs: dev MCC was about 0 for both encoders.
+- **Neither price encoder (GRU, TCN) clearly improves on raw prices.**
+- **All models score near chance on test** (MCC 0.00–0.05), below always-rise and the paper's 58.23%.
+  Exact reproduction is not possible, because the original code sets no seed and the paper reports a
+  single run.
+- The released-code set (656 / 1,008, above) and the paper set lead to the same conclusion.
+
+**Future work:** a FinBERT text encoder in place of frozen GloVe + BiGRU; a multi-seed tuning sweep
+(including E0, `kl_lambda_anneal_rate` and `dropout_vmd_in`); more epochs for low learning rates.
+
 ## Invalid or superseded runs (kept for the record, do not use)
 
 | Folder | Reason |
@@ -106,14 +186,18 @@ empty file and records the file's sha256 in every `summary.json`.
 ```bash
 module load python
 source /scratch/$USER/envs/stocknet/bin/activate
-cd ~/project/dl && git pull origin M4
+cd ~/project/dl && git pull origin main
 # GloVe is not in git and the cluster has no internet: download glove.twitter.27B.zip on a laptop,
 # extract the 50d file, scp it to /scratch/$USER/glove/, symlink it into stocknet-code/res/.
 wc -l stocknet-code/res/glove.twitter.27B.50d.txt    # 1193517
 cd m4_workspace && sbatch e2_seeds.sh && squeue -u $USER
 ```
 
-- Partition `rtx`, `QOSMaxGRESPerUser` = 1 GPU, so array tasks run one at a time (about 5 min each).
+- Partition `rtx`, `QOSMaxGRESPerUser` = 1 GPU, so array tasks run one at a time (about 5 min each on
+  the released-code set, about 15 min on the paper set).
+- Account `msai-ai-dl` is required (`sbatch -A msai-ai-dl`); 30 h GPU budget per user, at most 10 submitted
+  jobs (array tasks count separately). Short `--time` limits start sooner (backfill), so prefer several
+  ~1 h jobs over one long one.
 - Logs: `~/logs/<job>-<seed>-<taskjobid>.out` (`%j` is each task's own job ID). Stdout is buffered.
 - `git pull` aborts if untracked copies of committed results exist on the cluster: delete those
   copies (they are already in git) and pull again.

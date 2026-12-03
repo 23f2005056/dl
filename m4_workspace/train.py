@@ -92,11 +92,13 @@ def main():
     ap.add_argument("--price-encoder", choices=["raw", "gru", "tcn"], default="raw", help="raw = E0 (3 raw price features), gru = E1 (M2 GRU price encoder), tcn = E2 (M3 causal TCN)")
     ap.add_argument("--glove", default=str(CODE / "res" / "glove.twitter.27B.50d.txt"),help="GloVe Twitter 50d file (frozen embeddings, as in the original)")
     ap.add_argument("--max-empty-days", type=int, default=0,
-                    help="0 = released code (tweets every day); 5 = paper's 26,614-target set")
+                    help="0 = released code (tweets every day); 5 = paper's 26,614-target set")                    
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
                     help="override a config.yml model value, e.g. --set lr=0.0005")
     ap.add_argument("--select", choices=["best_dev", "last"], default="best_dev",
                     help="best_dev = our protocol; last = original Executor (final epoch)")
+    ap.add_argument("--select-metric", choices=["acc", "mcc"], default="acc",
+                    help="best-epoch key: acc = (dev acc, dev MCC) as in earlier runs; mcc = (dev MCC, dev acc)")
     args = ap.parse_args()
 
     cfg = yaml.safe_load(open(CODE / "src/config.yml", encoding="utf-8"))["model"]
@@ -154,8 +156,9 @@ def main():
         tb.add_scalar("dev/mcc", dev["mcc"] or 0.0, epoch)
         print(f"epoch {epoch} ({time.time() - t0:.0f}s) loss {loss:.4f} "
               f"dev acc {dev['accuracy']:.4f} mcc {dev['mcc']}")
-        key = (dev["accuracy"], dev["mcc"] if dev["mcc"] is not None else -1.0)
-        if best is None or key > best["key"] or args.select == "last":          # select on dev accuracy, then MCC
+        mcc = dev["mcc"] if dev["mcc"] is not None else -1.0
+        key = (mcc, dev["accuracy"]) if args.select_metric == "mcc" else (dev["accuracy"], mcc)
+        if best is None or key > best["key"] or args.select == "last":          # key from --select-metric.
             best = {"key": key, "epoch": epoch, "dev": dev}
             torch.save(model.state_dict(), run / "best_dev_model.pt")
 
@@ -169,6 +172,7 @@ def main():
          "git": git, 'glove': gi, 
          "config": cfg, "best_epoch": best["epoch"],
          "max_empty_days": args.max_empty_days, "select": args.select,
+         "select_metric": args.select_metric,
          "best_dev": best["dev"]}, indent=2))
     print(f"best epoch {best['epoch']}; CSVs in {run}")
 

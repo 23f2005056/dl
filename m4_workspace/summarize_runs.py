@@ -23,7 +23,7 @@ for pat in [a for a in sys.argv[1:] if not a.startswith("--")]:
         s = json.loads((d / "summary.json").read_text())
         c = s["config"]
         key = (c["lr"], c["alpha"], c["kl_lambda_anneal_rate"], c["dropout_vmd_in"],
-               s.get("max_empty_days", 0), s["price_encoder"])
+               s.get("max_empty_days", 0), s["price_encoder"], s.get("select_metric", "acc"))
         r = {"run": d.name}
         for sp in ["dev"] + (["test"] if show_test else []):
             with open(d / f"{sp}.csv", newline="", encoding="utf-8") as f:
@@ -45,7 +45,7 @@ for k, runs in groups.items():
     line.append(",".join(r["run"] for r in runs))
     rows.append((st.mean(dev_mcc), line))
 
-hdr = ["lr", "alpha", "kl_rate", "dropout", "empty", "enc", "n", "dev_acc", "dev_mcc"]
+hdr = ["lr", "alpha", "kl_rate", "dropout", "empty", "enc", "select", "n", "dev_acc", "dev_mcc"]
 hdr += (["test_acc", "test_mcc"] if show_test else []) + ["runs"]
 print("\t".join(hdr))
 for _, line in sorted(rows, key=lambda t: -t[0]):

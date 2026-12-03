@@ -127,20 +127,33 @@ def main():
         if reference is None:
             reference = current_ref
         else:
+            # Align this seed's probabilities to the reference seed's
+            # stock/date order before averaging across seeds.
+            current = current_ref.copy()
+            current["_probability"] = p
+
             check = reference.merge(
-                current_ref, on=KEYS,
+                current, on=KEYS,
                 suffixes=("_ref", "_seed"),
                 validate="one_to_one", sort=False
             )
+
             if len(check) != len(reference):
                 raise ValueError("Test rows differ between seeds")
+
+            if check["_probability"].isna().any():
+                raise ValueError("Missing probabilities after seed alignment")
+
             if not np.array_equal(
                 check["y_true_ref"].to_numpy(),
                 check["y_true_seed"].to_numpy()
             ):
                 raise ValueError("Test labels differ between seeds")
 
-        y = current_ref["y_true"].to_numpy(dtype=int)
+            # Replace the original order with the reference order.
+            p = check["_probability"].to_numpy()
+
+        y = reference["y_true"].to_numpy(dtype=int)
         result = metrics(y, p)
         result["seed"] = seed
         seed_rows.append(result)

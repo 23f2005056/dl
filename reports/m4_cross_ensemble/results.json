@@ -46,16 +46,16 @@
     }
   ],
   "three_seed_ensemble": {
-    "accuracy": 0.5077956989247312,
-    "mcc": 0.044538152707146096,
-    "predicted_rise_rate": 0.16370967741935483
+    "accuracy": 0.5185483870967742,
+    "mcc": 0.06338458996971445,
+    "predicted_rise_rate": 0.21317204301075268
   },
   "bootstrap_vs_always_rise": {
     "bootstrap_repetitions": 5000,
-    "accuracy_difference_vs_baseline": -0.00510752688172043,
-    "ci_95_lower": -0.03494623655913978,
-    "ci_95_upper": 0.025,
-    "fraction_bootstraps_above_zero": 0.3636
+    "accuracy_difference_vs_baseline": 0.00564516129032258,
+    "ci_95_lower": -0.022311827956989248,
+    "ci_95_upper": 0.034408602150537634,
+    "fraction_bootstraps_above_zero": 0.6388
   },
   "bootstrap_caveat": "Paired row bootstrap; observations may be dependent across stocks and dates."
 }

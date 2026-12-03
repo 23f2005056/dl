@@ -18,17 +18,17 @@
 
 ## Three-seed ensemble
 
-- Test accuracy: 50.78%
-- Test MCC: 0.0445
-- Predicted rise rate: 16.37%
+- Test accuracy: 51.85%
+- Test MCC: 0.0634
+- Predicted rise rate: 21.32%
 - Always-rise accuracy: 51.29%
-- Accuracy difference: -0.51 percentage points
+- Accuracy difference: 0.56 percentage points
 
 ## Paired bootstrap uncertainty
 
 - Repetitions: 5000
-- 95% interval for accuracy difference: -3.49 to 2.50 percentage points
-- Fraction of bootstrap samples above zero: 0.364
+- 95% interval for accuracy difference: -2.23 to 3.44 percentage points
+- Fraction of bootstrap samples above zero: 0.639
 
 > This is a paired row bootstrap. Stock/date observations may be dependent, so the interval is approximate and should not be interpreted as definitive statistical proof.
 
